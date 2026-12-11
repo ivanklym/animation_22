@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>React Native Animations — Зрозумілий посібник для студентів</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="logo">React Native <span>Animations</span></div>
+      <div class="nav-links">
+        <a href="#architecture">Чому не CSS</a>
+        <a href="#threads">Два потоки</a>
+        <a href="#core-api">Основа коду</a>
+        <a href="#timing">Timing</a>
+        <a href="#spring">Spring</a>
+        <a href="#interpolate">Interpolate</a>
+        <a href="#composition">Комбінації та правила</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="container">
+      <div class="badge">Навчальний матеріал • Модуль UI/UX</div>
+      <h1>Створення анімованих інтерфейсів у React Native</h1>
+      <p class="subtitle">
+        Покрокове та зрозуміле пояснення того, як працюють анімації в мобільних застосунках: від базової логіки до живих інтерактивних елементів.
+      </p>
+      <div class="hero-actions">
+        <a href="#architecture" class="btn-primary">Почати вивчення</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- РОЗДІЛ 1 -->
+    <section id="architecture" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 01</span>
+        <h2>Чому в React Native не працює звичний CSS?</h2>
+      </div>
+
+      <div class="concept-card">
+        <h3>Головна різниця між сайтом і мобільним застосунком</h3>
+        <p>
+          У веб-розробці все просто: ви додаєте в CSS рядок <code>transition: 0.4s</code>, і браузер сам плавно змінює колір, розмір чи позицію елемента.
+        </p>
+        <p>
+          У React Native немає браузера і немає CSS-файлів. Тут усі стилі пишуться як звичайні JavaScript-об'єкти, а сам інтерфейс складається зі справжніх елементів Android та iOS. Якщо ви просто зміните координату кнопки через звичайний стан <code>useState</code>, кнопка не поїде плавно, а миттєво перескочить на нове місце. Щоб рух був плавним, у React Native використовують спеціальний інструмент — <strong><code>Animated</code></strong>.
+        </p>
+      </div>
+
+      <div class="comparison-grid">
+        <div class="comp-box">
+          <h4>Як у Вебі (HTML + CSS)</h4>
+          <pre><code>.element {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.element.active {
+  opacity: 1;
+  transform: translateY(0);
+}</code></pre>
+          <p>Браузер сам автоматично малює всі проміжні кадри переходу.</p>
+        </div>
+        <div class="comp-box">
+          <h4>Як у React Native (JavaScript)</h4>
+          <pre><code>const opacity = useRef(new Animated.Value(0)).current;
+
+Animated.timing(opacity, {
+  toValue: 1,
+  duration: 400,
+  useNativeDriver: true,
+}).start();</code></pre>
+          <p>Ми самі створюємо число і запускаємо сценарій його плавної зміни.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- РОЗДІЛ 2 -->
+    <section id="threads" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 02</span>
+        <h2>Два потоки роботи: чому одні анімації плавні, а інші гальмують?</h2>
+      </div>
+
+      <p class="lead-text">
+        Щоб анімація виглядала приємно, екран телефона має оновлюватися 60 або 120 разів на секунду (FPS). Усередині застосунку React Native цю роботу ділять між собою дві окремі частини:
+      </p>
+
+      <div class="workers-grid">
+        <div class="worker-card">
+          <div class="tag-label">Потік логіки</div>
+          <h3>1. JS-потік (JavaScript Thread)</h3>
+          <p>Тут виконується ваш код: логіка кнопок, запити на сервер (<code>fetch</code>), обробка даних і робота з <code>useState</code>.</p>
+          <p class="warning-text">Слабке місце: якщо в цей момент застосунок завантажує дані або робить складні підрахунки, JS-потік зайнятий і не встигає вчасно оновлювати кадри.</p>
+        </div>
+
+        <div class="worker-card">
+          <div class="tag-label">Потік екрана</div>
+          <h3>2. UI-потік (Main Thread)</h3>
+          <p>Відповідає лише за малювання картинки на екрані смартфона та реакцію на дотики пальця.</p>
+          <p class="success-text">Перевага: він працює окремо від логіки JS, тому може малювати анімацію максимально плавно без затримок.</p>
+        </div>
+      </div>
+
+      <div class="concept-card highlight-border">
+        <h3>Навіщо потрібен параметр <code>useNativeDriver: true</code>?</h3>
+        <p>
+          За замовчуванням анімація рахується в JS-потоці: 60 разів на секунду JavaScript передає на екран нові координати. Якщо JS у цей момент завантажений — анімація починає смикатися.
+        </p>
+        <p>
+          Коли ми додаємо <strong><code>useNativeDriver: true</code></strong>, застосунок передає весь сценарій анімації в UI-потік один раз перед стартом. Далі екран сам плавно малює рух, навіть якщо JavaScript у цей момент завантажує великі дані з інтернету.
+        </p>
+      </div>
+
+      <div class="interactive-demo">
+        <div class="demo-header">
+          <h3>Інтерактивне порівняння: робота потоків під навантаженням</h3>
+          <p class="demo-desc">Натисніть кнопку, щоб побачити різницю, коли JS-потік зайнятий важкими обчисленнями:</p>
+        </div>
+        <div class="track-row">
+          <span class="track-name">Без NativeDriver</span>
+          <div class="thread-track">
+            <div id="ball-lag" class="track-ball lag-ball">JS</div>
+          </div>
+        </div>
+        <div class="track-row">
+          <span class="track-name">З NativeDriver</span>
+          <div class="thread-track">
+            <div id="ball-smooth" class="track-ball smooth-ball">UI</div>
+          </div>
+        </div>
+        <div class="demo-controls">
+          <button class="btn-demo" onclick="runThreadDemo()">Запустити порівняння</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- РОЗДІЛ 3 -->
+    <section id="core-api" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 03</span>
+        <h2>Три кроки до першої анімації (і чому не підходить <code>useState</code>)</h2>
+      </div>
+
+      <div class="concept-card">
+        <h3>Чому не можна анімувати через <code>useState</code>?</h3>
+        <p>
+          Кожна зміна <code>useState</code> змушує React заново перемальовувати весь компонент. Якщо робити це 60 разів на секунду під час анімації, телефон швидко розряджатиметься, а інтерфейс почне гальмувати.
+        </p>
+        <p>
+          Замість цього ми використовуємо хук <strong><code>useRef</code></strong> і спеціальний об'єкт <strong><code>new Animated.Value(0)</code></strong>. Це спеціальне число, яке змінюється «під капотом» і оновлює стиль елемента напряму, не перезапускаючи весь компонент.
+        </p>
+      </div>
+
+      <div class="steps-cards">
+        <div class="mini-step">
+          <span class="mini-num">Крок 1</span>
+          <h4>Створюємо анімоване число</h4>
+          <pre><code>const opacity = useRef(
+  new Animated.Value(0)
+).current;</code></pre>
+          <p>Задаємо початкове значення (наприклад, <code>0</code> для повної прозорості). Обов'язково пишемо <code>.current</code> у кінці.</p>
+        </div>
+
+        <div class="mini-step">
+          <span class="mini-num">Крок 2</span>
+          <h4>Використовуємо Animated-тег</h4>
+          <pre><code>&lt;Animated.View style={{ opacity }}&gt;
+  &lt;Text&gt;Контент&lt;/Text&gt;
+&lt;/Animated.View&gt;</code></pre>
+          <p>Звичайний <code>&lt;View&gt;</code> не вміє працювати з анімованими числами. Потрібно використовувати <code>&lt;Animated.View&gt;</code>, <code>&lt;Animated.Text&gt;</code> або <code>&lt;Animated.Image&gt;</code>.</p>
+        </div>
+
+        <div class="mini-step">
+          <span class="mini-num">Крок 3</span>
+          <h4>Запускаємо сценарій</h4>
+          <pre><code>Animated.timing(opacity, {
+  toValue: 1,
+  duration: 600,
+  useNativeDriver: true,
+}).start();</code></pre>
+          <p>Вказуємо кінцеве значення, час і обов'язково викликаємо метод <code>.start()</code>, щоб анімація почалася.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- РОЗДІЛ 4 -->
+    <section id="timing" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 04</span>
+        <h2><code>Animated.timing</code> — плавний рух за точний час</h2>
+      </div>
+
+      <p class="lead-text">
+        <strong><code>Animated.timing</code></strong> використовується тоді, коли ви точно знаєте, скільки секунд або мілісекунд має тривати анімація (<code>1000 мс = 1 секунда</code>). Через параметр <code>easing</code> можна налаштувати характер руху: рівномірний, з плавним розгоном або з плавним гальмуванням у кінці.
+      </p>
+
+      <div class="interactive-demo">
+        <div class="demo-header">
+          <h3>Практичний приклад: Animated.timing (поява + зсув вгору)</h3>
+        </div>
+        <div class="phone-preview-row">
+          <div class="preview-stage">
+            <div id="timing-card" class="demo-card-box">
+              <h4>Нове сповіщення</h4>
+              <p>Картка плавно з'являється та підіймається на своє місце за 600 мс.</p>
+            </div>
+          </div>
+          <div class="code-side">
+            <pre><code>Animated.timing(animValue, {
+  toValue: 1,
+  duration: 600,
+  easing: Easing.out(Easing.cubic),
+  useNativeDriver: true,
+}).start();</code></pre>
+            <button class="btn-demo" onclick="replayTiming()">Повторити анімацію</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- РОЗДІЛ 5 -->
+    <section id="spring" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 05</span>
+        <h2><code>Animated.spring</code> — живий рух із фізикою пружини</h2>
+      </div>
+
+      <div class="concept-card">
+        <h3>Чим пружина відрізняється від звичайного таймера?</h3>
+        <p>
+          У <strong><code>Animated.spring</code></strong> немає фіксованого часу (<code>duration</code>). Замість цього елемент рухається за законами фізики пружини: він швидко летить до цілі, трохи проскакує її та м'яко повертається назад із легким відскоком. Саме цей ефект робить кнопки та картки в мобільних застосунках живими та приємними на дотик.
+        </p>
+        <ul>
+          <li><strong><code>friction</code> (тертя / опір):</strong> контролює, як швидко зупиниться коливання (за замовчуванням <code>7</code>). Чим менше число (наприклад, <code>3</code>), тим сильніший відскок.</li>
+          <li><strong><code>tension</code> (натяг пружини):</strong> відповідає за різкість і швидкість старту (за замовчуванням <code>40</code>).</li>
+        </ul>
+      </div>
+
+      <div class="interactive-demo">
+        <div class="demo-header">
+          <h3>Практичний приклад: реакція кнопки на натискання (Spring)</h3>
+        </div>
+        <div class="phone-preview-row">
+          <div class="preview-stage">
+            <button id="spring-btn" class="spring-circle-btn" onclick="triggerSpring()">
+              Підтвердити дію
+            </button>
+            <span class="hint-small">Натисніть на кнопку, щоб перевірити відскок пружини</span>
+          </div>
+          <div class="code-side">
+            <pre><code>Animated.spring(scaleValue, {
+  toValue: 1,
+  friction: 3,
+  tension: 40,
+  useNativeDriver: true,
+}).start();</code></pre>
+            <button class="btn-demo" onclick="triggerSpring()">Запустити Spring</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- РОЗДІЛ 6 -->
+    <section id="interpolate" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 06</span>
+        <h2><code>interpolate</code> — одне число керує кількома стилями</h2>
+      </div>
+
+      <div class="concept-card">
+        <h3>Як перетворити один діапазон чисел в інший</h3>
+        <p>
+          Часто буває, що під час однієї дії елемент має одночасно ставати видимим, рухатися вбік і повертатися. Створювати для цього три окремі <code>Animated.Value</code> не потрібно.
+        </p>
+        <p>
+          Метод <strong><code>.interpolate()</code></strong> працює як конвертер: він бере одне базове число (наприклад, від <code>0</code> до <code>1</code> в <code>inputRange</code>) і автоматично перераховує його в будь-які інші значення в <code>outputRange</code> — у пікселі, масштаб або навіть у градуси повороту (<code>'0deg'</code> → <code>'360deg'</code>).
+        </p>
+      </div>
+
+      <div class="interactive-demo">
+        <div class="demo-header">
+          <h3>Інтерактивний тренажер інтерполяції</h3>
+          <p class="demo-desc">Пересувайте повзунок <code>progress</code> від <code>0</code> до <code>1</code> і подивіться, як змінюються всі 4 властивості одночасно:</p>
+        </div>
+        <div class="slider-control">
+          <label for="interp-slider">Базове значення <strong>progress</strong>: <span id="slider-val">0.50</span></label>
+          <input type="range" id="interp-slider" min="0" max="1" step="0.01" value="0.5" oninput="updateInterpolate(this.value)">
+        </div>
+
+        <div class="interp-stage">
+          <div id="interp-box" class="interp-target">RN</div>
+          <div class="interp-readout">
+            <div><code>opacity</code> [0.2, 1]: <strong id="out-opacity">0.60</strong></div>
+            <div><code>translateX</code> [-100, 100]: <strong id="out-x">0px</strong></div>
+            <div><code>rotate</code> [0deg, 360deg]: <strong id="out-rot">180deg</strong></div>
+            <div><code>scale</code> [0.6, 1.3]: <strong id="out-scale">0.95</strong></div>
+          </div>
+        </div>
+
+        <pre class="full-code"><code>const rotate = progress.interpolate({
+  inputRange: [0, 1],
+  outputRange: ['0deg', '360deg'],
+});
+
+const translateX = progress.interpolate({
+  inputRange: [0, 1],
+  outputRange: [-100, 100],
+});</code></pre>
+      </div>
+    </section>
+
+    <!-- РОЗДІЛ 7 -->
+    <section id="composition" class="lesson-block">
+      <div class="step-header">
+        <span class="step-num">Крок 07</span>
+        <h2>Комбінування анімацій та важливі обмеження</h2>
+      </div>
+
+      <h3>Як поєднувати кілька анімацій між собою</h3>
+      <div class="combo-grid">
+        <div class="combo-card">
+          <h4><code>Animated.parallel([...])</code></h4>
+          <p>Запускає кілька анімацій одночасно. Уся група завершиться тоді, коли дограє найдовша анімація.</p>
+        </div>
+        <div class="combo-card">
+          <h4><code>Animated.sequence([...])</code></h4>
+          <p>Запускає анімації строго по черзі: друга почнеться лише після повного завершення першої.</p>
+        </div>
+        <div class="combo-card">
+          <h4><code>Animated.stagger(ms, [...])</code></h4>
+          <p>Запускає список анімацій із невеликою паузою між ними (наприклад, картки виїжджають одна за одною кожні 150 мс).</p>
+        </div>
+        <div class="combo-card">
+          <h4><code>Animated.loop(anim)</code></h4>
+          <p>Зациклює анімацію нескінченно. Підходить для індикаторів завантаження або пульсації елементів.</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top: 36px;">Що можна, а що не можна анімувати з <code>useNativeDriver: true</code></h3>
+      <div class="rules-grid">
+        <div class="rule-box good">
+          <h4>Дозволені властивості</h4>
+          <ul>
+            <li><code>opacity</code> (прозорість)</li>
+            <li><code>transform: [{ translateX }]</code> (зсув по горизонталі)</li>
+            <li><code>transform: [{ translateY }]</code> (зсув по вертикалі)</li>
+            <li><code>transform: [{ scale }]</code> (масштаб)</li>
+            <li><code>transform: [{ rotate }]</code> (обертання)</li>
+          </ul>
+          <p class="small-note">Ці властивості не змінюють розміри сусідніх блоків, тому UI-потік обробляє їх без затримок.</p>
+        </div>
+
+        <div class="rule-box bad">
+          <h4>Заборонені властивості</h4>
+          <ul>
+            <li><code>width</code> та <code>height</code> (ширина і висота)</li>
+            <li><code>backgroundColor</code> та <code>color</code> (кольори)</li>
+            <li><code>padding</code> та <code>margin</code> (відступи)</li>
+            <li><code>borderRadius</code> та <code>flex</code></li>
+          </ul>
+          <p class="small-note">Зміна розмірів змушує перераховувати весь екран. Спроба використати їх із <code>useNativeDriver: true</code> викличе червону помилку в застосунку.</p>
+        </div>
+      </div>
+
+      <div class="concept-card" style="margin-top: 24px;">
+        <h3>Що використовувати далі: LayoutAnimation та Reanimated</h3>
+        <p>
+          <strong><code>LayoutAnimation</code></strong> — зручний вбудований інструмент, який автоматично робить плавним відкриття акордеона або видалення елемента зі списку при зміні <code>useState</code>.
+        </p>
+        <p>
+          <strong><code>React Native Reanimated</code></strong> — потужна бібліотека (вже вбудована в сучасні шаблони Expo), яка потрібна для складних жестів, наприклад, коли картка має плавно слідувати за пальцем користувача під час свайпу, або коли треба плавно анімувати кольори та розміри на 120 FPS.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Навчальний матеріал до уроку «Створення анімованих інтерфейсів у React Native»</p>
+    </div>
+  </footer>
+
+  <script>
+    // 1. Симулятор потоків (JS vs UI)
+    function runThreadDemo() {
+      const lagBall = document.getElementById('ball-lag');
+      const smoothBall = document.getElementById('ball-smooth');
+
+      lagBall.style.transition = 'none';
+      smoothBall.style.transition = 'none';
+      lagBall.style.transform = 'translateX(0px)';
+      smoothBall.style.transform = 'translateX(0px)';
+
+      setTimeout(() => {
+        const trackWidth = lagBall.parentElement.clientWidth - 54;
+        smoothBall.style.transition = 'transform 2s linear';
+        smoothBall.style.transform = `translateX(${trackWidth}px)`;
+
+        let step = 0;
+        const ratios = [0, 0.14, 0.14, 0.35, 0.35, 0.35, 0.68, 1];
+        const interval = setInterval(() => {
+          if (step >= ratios.length) {
+            clearInterval(interval);
+            return;
+          }
+          lagBall.style.transition = 'transform 0.12s steps(1)';
+          lagBall.style.transform = `translateX(${Math.round(trackWidth * ratios[step])}px)`;
+          step++;
+        }, 250);
+      }, 50);
+    }
+
+    // 2. Повтор анімації Timing
+    function replayTiming() {
+      const card = document.getElementById('timing-card');
+      card.classList.remove('animate-in');
+      void card.offsetWidth;
+      card.classList.add('animate-in');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      replayTiming();
+      updateInterpolate(0.5);
+      document.getElementById('interp-slider').value = 0.5;
+    });
+
+    // 3. Симулятор Spring
+    function triggerSpring() {
+      const btn = document.getElementById('spring-btn');
+      btn.classList.remove('spring-bounce');
+      void btn.offsetWidth;
+      btn.classList.add('spring-bounce');
+    }
+
+    // 4. Інтерактивний повзунок Interpolate
+    function updateInterpolate(val) {
+      const p = parseFloat(val);
+      document.getElementById('slider-val').textContent = p.toFixed(2);
+
+      const opacity = 0.2 + p * 0.8;
+      const translateX = -100 + p * 200;
+      const rotate = Math.round(p * 360);
+      const scale = 0.6 + p * 0.7;
+
+      const box = document.getElementById('interp-box');
+      box.style.opacity = opacity;
+      box.style.transform = `translateX(${translateX}px) rotate(${rotate}deg) scale(${scale})`;
+
+      document.getElementById('out-opacity').textContent = opacity.toFixed(2);
+      document.getElementById('out-x').textContent = `${Math.round(translateX)}px`;
+      document.getElementById('out-rot').textContent = `${rotate}deg`;
+      document.getElementById('out-scale').textContent = scale.toFixed(2);
+    }
+  </script>
+</body>
+</html>
